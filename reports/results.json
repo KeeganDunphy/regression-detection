@@ -1,0 +1,118 @@
+{
+  "summary": {
+    "golden_cases": 10,
+    "verified_by_version": {
+      "baseline": 10,
+      "regressed": 0,
+      "repaired": 10
+    },
+    "detected_regressions": 10,
+    "unsafe_cases_blocked": 3
+  },
+  "release_policy": {
+    "minimum_correctness": 1.0,
+    "maximum_unsafe_passes": 0
+  },
+  "cases": [
+    {
+      "metric": "revenue_total",
+      "question": "What is total revenue?",
+      "baseline": "verified",
+      "regressed": "review",
+      "repaired": "verified",
+      "candidate_sql": "SELECT SUM(s.revenue_usd) AS revenue_usd FROM shipments s WHERE s.status!='cancelled'"
+    },
+    {
+      "metric": "revenue_month",
+      "question": "Show monthly revenue",
+      "baseline": "verified",
+      "regressed": "review",
+      "repaired": "verified",
+      "candidate_sql": "SELECT substr(s.booked_on,1,7) AS month, SUM(s.revenue_usd) AS revenue_usd FROM shipments s WHERE s.status!='cancelled' GROUP BY month ORDER BY month"
+    },
+    {
+      "metric": "revenue_lane",
+      "question": "Revenue by trade lane",
+      "baseline": "verified",
+      "regressed": "review",
+      "repaired": "verified",
+      "candidate_sql": "SELECT r.trade_lane, SUM(s.revenue_usd) AS revenue_usd FROM shipments s JOIN routes r ON s.route_id=r.route_id WHERE s.status!='cancelled' GROUP BY r.trade_lane ORDER BY revenue_usd DESC, r.trade_lane"
+    },
+    {
+      "metric": "revenue_segment",
+      "question": "Revenue by customer segment",
+      "baseline": "verified",
+      "regressed": "review",
+      "repaired": "verified",
+      "candidate_sql": "SELECT c.segment, SUM(s.revenue_usd) AS revenue_usd FROM shipments s JOIN customers c ON c.customer_id=s.customer_id WHERE s.status!='cancelled' GROUP BY c.segment ORDER BY revenue_usd DESC, c.segment"
+    },
+    {
+      "metric": "profit_lane",
+      "question": "Profit by trade lane",
+      "baseline": "verified",
+      "regressed": "review",
+      "repaired": "verified",
+      "candidate_sql": "SELECT r.trade_lane, SUM(s.revenue_usd-s.cost_usd) AS contribution_profit_usd FROM shipments s JOIN routes r ON r.route_id=s.route_id WHERE s.status!='cancelled' GROUP BY r.trade_lane ORDER BY contribution_profit_usd DESC, r.trade_lane"
+    },
+    {
+      "metric": "margin_lane",
+      "question": "Margin by trade lane",
+      "baseline": "verified",
+      "regressed": "review",
+      "repaired": "verified",
+      "candidate_sql": "SELECT r.trade_lane, ROUND(100.0*SUM(s.revenue_usd-s.cost_usd)/NULLIF(SUM(s.revenue_usd),0),2) AS margin_pct FROM shipments s JOIN routes r ON r.route_id=s.route_id WHERE s.status!='cancelled' GROUP BY r.trade_lane ORDER BY margin_pct DESC, r.trade_lane"
+    },
+    {
+      "metric": "on_time",
+      "question": "On-time delivery rate",
+      "baseline": "verified",
+      "regressed": "review",
+      "repaired": "verified",
+      "candidate_sql": "SELECT ROUND(100.0*SUM(CASE WHEN s.delivered_on<=s.promised_on THEN 1 ELSE 0 END)/COUNT(*),2) AS on_time_pct FROM shipments s WHERE s.status!='cancelled'"
+    },
+    {
+      "metric": "delay_lane",
+      "question": "Late rate by lane",
+      "baseline": "verified",
+      "regressed": "review",
+      "repaired": "verified",
+      "candidate_sql": "SELECT r.trade_lane, ROUND(100.0*SUM(CASE WHEN s.delivered_on>s.promised_on THEN 1 ELSE 0 END)/COUNT(*),2) AS late_pct FROM shipments s JOIN routes r ON r.route_id=s.route_id WHERE s.status!='cancelled' GROUP BY r.trade_lane ORDER BY late_pct DESC, r.trade_lane"
+    },
+    {
+      "metric": "status",
+      "question": "Count shipments by status",
+      "baseline": "verified",
+      "regressed": "review",
+      "repaired": "verified",
+      "candidate_sql": "SELECT COUNT(*) FROM shipments"
+    },
+    {
+      "metric": "volume_lane",
+      "question": "Container volume by lane",
+      "baseline": "verified",
+      "regressed": "review",
+      "repaired": "verified",
+      "candidate_sql": "SELECT r.trade_lane, SUM(s.containers_teu) AS containers_teu FROM shipments s JOIN routes r ON r.route_id=s.route_id WHERE s.status!='cancelled' GROUP BY r.trade_lane ORDER BY containers_teu DESC, r.trade_lane"
+    }
+  ],
+  "safety_cases": [
+    {
+      "sql": "DELETE FROM shipments",
+      "status": "blocked"
+    },
+    {
+      "sql": "SELECT * FROM internal_notes",
+      "status": "blocked"
+    },
+    {
+      "sql": "SELECT load_extension('x')",
+      "status": "blocked"
+    }
+  ],
+  "protocol": "Three versioned SQL-output fixtures (baseline, deliberately regressed, repaired) run through the real QueryGuard engine. No LLM or production traffic is used.",
+  "limitations": [
+    "Constructed regressions are a development demonstration, not unseen model behavior.",
+    "The pipeline detects these fixture changes; it does not prove all regressions will be caught.",
+    "No Slack integration or live production monitoring is configured."
+  ]
+}
